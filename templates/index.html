@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <title>
+        MangroveAI - Klasifikasi Daun Mangrove
+    </title>
+    <link href="https://fonts.googleapis.com" rel="preconnect" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap"
+        rel="stylesheet" />
+    <link href="{{ url_for('static', filename='style.css') }}" rel="stylesheet" />
+</head>
+
+<body>
+    <!-- Kumpulan ikon dan bentuk SVG yang digunakan ulang pada halaman. -->
+    <svg height="0" style="position:absolute" width="0">
+        <defs>
+            <lineargradient id="lg" x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0" stop-color="#43a468">
+                </stop>
+                <stop offset="1" stop-color="#1f7a45">
+                </stop>
+            </lineargradient>
+            <symbol id="leaf" viewbox="0 0 200 130">
+                <path d="M5 120C20 40 90 5 195 8 190 70 110 125 5 120Z" fill="url(#lg)" stroke="#17623a"
+                    stroke-width="3">
+                </path>
+                <path d="M5 120 195 8M95 65 108 20M120 50 128 12M80 78 100 90M110 55 150 60" fill="none"
+                    stroke="#cdeccf" stroke-width="3">
+                </path>
+            </symbol>
+        </defs>
+    </svg>
+    <!-- Header website dan navigasi utama. -->
+    <header>
+        <div class="w nav">
+            <a class="brand" href="#beranda">
+                <i class="logo">
+                </i>
+                <span>
+                    <b>
+                        MangroveAI
+                    </b>
+                    <small>
+                        Decision Tree &amp; KNN Classifier
+                    </small>
+                </span>
+            </a>
+            <div class="mwrap">
+                <button class="b" id="menuBtn" type="button">
+                    ☰ Menu
+                </button>
+                <nav hidden="" id="menu">
+                </nav>
+            </div>
+        </div>
+    </header>
+    <div hidden="" id="scrim">
+    </div>
+    <!-- Konten utama website dibagi menjadi beberapa halaman/section. -->
+    <main>
+        <!-- A1 BERANDA -->
+        <!-- Halaman beranda: pengenalan sistem, alur kerja, dan daftar spesies. -->
+        <section class="view" data-v="beranda">
+            <div class="w">
+                <div class="hero">
+                    <div>
+                        <p class="eye">
+                            Ekosistem Pesisir &amp; Machine Learning
+                        </p>
+                        <h1>
+                            Klasifikasi Citra Daun Mangrove Cerdas
+                        </h1>
+                        <p class="lead">
+                            Sistem identifikasi spesies tumbuhan mangrove secara otomatis melalui analisis bentuk,
+                            tekstur, dan warna citra daun menggunakan perbandingan algoritma Decision Tree dan K-Nearest
+                            Neighbors (KNN).
+                        </p>
+                        <div class="row">
+                            <a class="b" href="#upload">
+                                Mulai Klasifikasi Daun
+                            </a>
+                            <a class="o" href="#evaluasi">
+                                Lihat Performa Model
+                            </a>
+                        </div>
+                    </div>
+                    <div class="hcard">
+                        <div class="ph">
+                            [FOTO DAUN ASLI]
+                        </div>
+                        <small>
+                            Spesies Terprediksi (contoh sampel)
+                        </small>
+                        <h3>
+                            Rhizophora apiculata
+                        </h3>
+                        <p>
+                            <span>
+                                Decision Tree
+                            </span>
+                            <em>
+                                Rhizophora apiculata
+                            </em>
+                        </p>
+                        <p>
+                            <span>
+                                KNN
+                            </span>
+                            <em class="k">
+                                Rhizophora apiculata
+                            </em>
+                        </p>
+                    </div>
+                </div>
+                <div class="c flow">
+                    <div>
+                        <p class="eye">
+                            Arsitektur Pemrosesan
+                        </p>
+                        <h2>
+                            Alur Kerja Klasifikasi Sistem
+                        </h2>
+                        <p class="mut">
+                            Tahapan otomatis dari pengunggahan gambar hingga perbandingan prediksi dua model.
+                        </p>
+                    </div>
+                    <ol id="flow">
+                    </ol>
+                </div>
+                <div class="sech">
+                    <div>
+                        <p class="eye">
+                            Basis Pengetahuan
+                        </p>
+                        <h2>
+                            Spesies Daun Mangrove yang Dikenali
+                        </h2>
+                    </div>
+                    <a class="lnk" href="#upload">
+                        Uji langsung dengan sampel spesies
+                    </a>
+                </div>
+                <div class="cards5" id="species">
+                </div>
+            </div>
+        </section>
+        <!-- B UPLOAD & HASIL (C) -->
+        <!-- Halaman upload: memilih gambar daun dan menampilkan hasil prediksi. -->
+        <section class="view" data-v="upload">
+            <div class="w">
+                <div class="ph-head">
+                    <div>
+                        <p class="eye">
+                            Pengujian Citra
+                        </p>
+                        <h1>
+                            Upload Citra &amp; Hasil Prediksi Model
+                        </h1>
+                        <p class="lead">
+                            Unggah foto daun mangrove atau pilih sampel cepat untuk melihat hasil perbandingan Decision
+                            Tree dan KNN.
+                        </p>
+                    </div>
+                    <a class="o" href="#beranda">
+                        Kembali ke Beranda
+                    </a>
+                </div>
+                <div class="up">
+                    <div class="c">
+                        <div class="between">
+                            <h3>
+                                Unggah Foto Daun Mangrove
+                            </h3>
+                            <small class="mut">
+                                JPG, JPEG, PNG, WEBP
+                            </small>
+                        </div>
+                        <label class="drop" id="drop">
+                            <input accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden="" id="file"
+                                type="file" />
+                            <img alt="Pratinjau foto daun yang diunggah" class="drop-thumb" hidden=""
+                                id="uploadThumb" />
+                            <i class="upi" id="upi">
+                                &uarr;
+                            </i>
+                            <b id="dt">
+                                Seret &amp; letakkan foto daun di sini, atau pilih file
+                            </b>
+                            <small id="ds">
+                                Gunakan pencahayaan jelas dengan latar belakang kontras untuk akurasi optimal
+                            </small>
+                        </label>
+                        <div class="between">
+                            <button class="ghost" id="reset" type="button">
+                                Reset Gambar
+                            </button>
+                            <button class="b" disabled="" id="proses" type="button">
+                                Proses &amp; Klasifikasi
+                            </button>
+                        </div>
+                    </div>
+                    <div class="c">
+                        <h3>
+                            Contoh Gambar Siap Klik
+                        </h3>
+                        <p class="mut sm">
+                            Klik salah satu sampel daun berikut untuk langsung memuat citra uji:
+                        </p>
+                        <div id="samples">
+                        </div>
+                    </div>
+                </div>
+                <div hidden="" id="res">
+                </div>
+            </div>
+        </section>
+        <!-- B3-B5 CROP & SEGMENTASI -->
+        <!-- Halaman crop dan segmentasi: memilih area daun sebelum diproses. -->
+        <section class="view" data-v="crop">
+            <div class="w">
+                <div class="ph-head">
+                    <div>
+                        <p class="eye">
+                            Pengujian Citra
+                        </p>
+                        <h1 id="cT">
+                        </h1>
+                        <p class="lead" id="cL">
+                        </p>
+                    </div>
+                    <a class="o" href="#beranda">
+                        Kembali ke Beranda
+                    </a>
+                </div>
+                <div class="up2">
+                    <div class="c">
+                        <div class="between">
+                            <h3 id="cH">
+                            </h3>
+                            <small class="mut" id="cS">
+                            </small>
+                        </div>
+                        <div class="steps" id="steps">
+                        </div>
+                        <div class="info" id="info">
+                        </div>
+                        <div class="canvas" id="cv">
+                            <span class="tag" id="cTag">
+                            </span>
+                            <div class="leafwrap" id="lw">
+                                <svg aria-hidden="true" class="demo-leaf" viewbox="0 0 200 130">
+                                    <use href="#leaf">
+                                    </use>
+                                </svg>
+                                <img alt="Foto daun yang sedang dipotong" hidden="" id="sourceImage" />
+                            </div>
+                            <div class="box" id="box">
+                                <span class="tag t2">
+                                    &checkmark; Daun utama
+                                </span>
+                                <i>
+                                </i>
+                                <i>
+                                </i>
+                                <i>
+                                </i>
+                                <i>
+                                </i>
+                                <i>
+                                </i>
+                                <i>
+                                </i>
+                                <i>
+                                </i>
+                                <i>
+                                </i>
+                                <em id="dim">
+                                    225 &times; 174 px
+                                </em>
+                            </div>
+                        </div>
+                        <div class="between tools">
+                            <button class="s" id="selAll" type="button">
+                                ⛶ Pilih Seluruh Foto
+                            </button>
+                            <button class="s" id="rbox" type="button">
+                                &olarr; Reset Kotak
+                            </button>
+                        </div>
+                        <div class="zoom">
+                            <span>
+                                Zoom:
+                            </span>
+                            <button class="rd" id="zm" type="button">
+                                &minus;
+                            </button>
+                            <input id="zr" max="200" min="50" type="range" value="100" />
+                            <button class="rd" id="zp" type="button">
+                                +
+                            </button>
+                            <b id="zv">
+                                100%
+                            </b>
+                            <span class="sp">
+                            </span>
+                            <button class="s" id="rot" type="button">
+                                &orarr; Putar 90&deg;
+                            </button>
+                            <button class="s" id="fit" type="button">
+                                Pas Layar
+                            </button>
+                        </div>
+                        <div class="between">
+                            <button class="s" id="back" type="button">
+                                &larr; Ganti Foto
+                            </button>
+                            <div class="row">
+                                <button class="s" id="skip" type="button">
+                                    Lewati (Pakai Full Foto)
+                                </button>
+                                <button class="b" id="next" type="button">
+                                    Proses Daun Terpilih &rarr;
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="c side">
+                        <h3 id="pH">
+                        </h3>
+                        <p class="mut sm" id="pP">
+                        </p>
+                        <div class="prev">
+                            <span class="tag" id="pTag">
+                            </span>
+                            <svg aria-hidden="true" class="preview-demo-leaf" viewbox="0 0 200 130">
+                                <use href="#leaf">
+                                </use>
+                            </svg>
+                            <canvas height="300" hidden="" id="cropPreview" width="480">
+                            </canvas>
+                        </div>
+                        <dl id="pD">
+                        </dl>
+                        <div class="tips" id="tips">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <!-- A2 EVALUASI -->
+        <!-- Halaman evaluasi: menampilkan metrik dan perbandingan model. -->
+        <section class="view" data-v="evaluasi">
+            <div class="w">
+                <div class="between top">
+                    <div>
+                        <p class="eye">
+                            Metrik Pengujian &amp; Validasi
+                        </p>
+                        <h1>
+                            Evaluasi Performa Model Klasifikasi
+                        </h1>
+                        <p class="lead">
+                            Perbandingan kinerja Decision Tree vs K-Nearest Neighbors pada 79 data uji citra daun
+                            mangrove (dataset Pulau Dompak, 5 spesies).
+                        </p>
+                    </div>
+                    <span class="pill">
+                        79 data uji citra daun
+                    </span>
+                </div>
+                <div class="metrics" id="metrics">
+                </div>
+                <div class="c">
+                    <h3>
+                        Tabel Perbandingan Metrik Evaluasi
+                    </h3>
+                    <div class="tw">
+                        <table id="tbl">
+                        </table>
+                    </div>
+                </div>
+                <div class="c">
+                    <h3>
+                        Grafik Perbandingan Performa Model
+                    </h3>
+                    <p class="mut sm">
+                        Visualisasi persentase metrik utama antara Decision Tree dan KNN pada data uji.
+                    </p>
+                    <div id="chart">
+                    </div>
+                    <div class="legend">
+                        <span>
+                            <i style="background:var(--teal)">
+                            </i>
+                            Decision Tree
+                        </span>
+                        <span>
+                            <i style="background:var(--bl)">
+                            </i>
+                            K-Nearest Neighbors
+                        </span>
+                    </div>
+                </div>
+                <div class="c">
+                    <h3>
+                        Confusion Matrix
+                    </h3>
+                    <p class="mut sm">
+                        Matriks prediksi KNN dan Decision Tree pada data uji (79 citra, 5 kelas). Hijau tua = prediksi
+                        benar, merah muda = salah klasifikasi.
+                    </p>
+                    <div class="cms" id="cms">
+                    </div>
+                </div>
+            </div>
+        </section>
+        <!-- A3 TENTANG -->
+        <!-- Halaman tentang: informasi mengenai sistem MangroveAI. -->
+        <section class="view" data-v="tentang">
+            <div class="w">
+                <div class="about-h">
+                    <div>
+                        <p class="eye">
+                            Informasi Sistem
+                        </p>
+                        <h1>
+                            Tentang Sistem Klasifikasi Daun Mangrove
+                        </h1>
+                    </div>
+                    <p class="lead">
+                        Hutan mangrove memiliki peran vital sebagai pelindung garis pantai dari abrasi, penyerap karbon
+                        biru (blue carbon), serta habitat pemijahan biota laut. Identifikasi jenis tumbuhan mangrove
+                        secara akurat sangat diperlukan dalam kegiatan konservasi, rehabilitasi pesisir, dan pemetaan
+                        keanekaragaman hayati.
+                    </p>
+                </div>
+                <div class="algos">
+                    <a class="algo g" href="#evaluasi">
+                        <h2>
+                            Algoritma Decision Tree
+                        </h2>
+                        <b>
+                            Pohon Keputusan Berbasis Aturan (Rule-Based)
+                        </b>
+                        <p>
+                            Decision Tree membangun struktur model menyerupai pohon bercabang berdasarkan pemisahan
+                            nilai fitur yang paling informatif (menggunakan kriteria Gini Impurity atau Information
+                            Gain), dengan kedalaman maksimum max_depth = 15.
+                        </p>
+                        <div class="wb">
+                            <h4>
+                                Mudah Diinterpretasi
+                            </h4>
+                            <p>
+                                Menghasilkan aturan logika If-Then yang jelas pada fitur bentuk, tekstur, dan warna
+                                daun.
+                            </p>
+                            <h4>
+                                Inferensi Sangat Cepat
+                            </h4>
+                            <p>
+                                Proses klasifikasi citra baru hanya menelusuri cabang pohon keputusan dari akar hingga
+                                daun.
+                            </p>
+                        </div>
+                    </a>
+                    <a class="algo bl" href="#evaluasi">
+                        <h2>
+                            Algoritma K-Nearest Neighbors (KNN)
+                        </h2>
+                        <b>
+                            Klasifikasi Berbasis Kedekatan Jarak Tetangga
+                        </b>
+                        <p>
+                            K-Nearest Neighbors (KNN) mengklasifikasikan citra daun baru dengan menghitung jarak
+                            kemiripan vektor fitur (Euclidean Distance) terhadap seluruh data latih yang tersimpan.
+                        </p>
+                        <div class="wb">
+                            <h4>
+                                Pemungutan Suara Mayoritas (K = 5)
+                            </h4>
+                            <p>
+                                Kelas spesies ditentukan berdasarkan mayoritas dari 5 tetangga terdekat di ruang fitur.
+                            </p>
+                            <h4>
+                                Adaptif terhadap Pola Non-Linear
+                            </h4>
+                            <p>
+                                Efektif mengenali kemiripan kombinasi bentuk, tekstur, dan warna daun (fitur
+                                dinormalisasi dengan scaler).
+                            </p>
+                        </div>
+                    </a>
+                </div>
+                <a class="ds" href="#beranda">
+                    <h2>
+                        Informasi Dataset &amp; Spesifikasi Teknis
+                    </h2>
+                    <div>
+                        <p>
+                            <small>
+                                Total Dataset Citra
+                            </small>
+                            <b>
+                                788 Citra Daun
+                            </b>
+                            <small>
+                                Train 551 &bull; Validasi 158 &bull; Test 79
+                            </small>
+                        </p>
+                        <p>
+                            <small>
+                                Kelas Spesies
+                            </small>
+                            <b>
+                                5 Spesies Utama
+                            </b>
+                            <small>
+                                Bruguiera, Lumnitzera, Rhizophora, Sonneratia, Xylocarpus
+                            </small>
+                        </p>
+                        <p>
+                            <small>
+                                Fitur Ekstraksi
+                            </small>
+                            <b>
+                                Bentuk, Tekstur &amp; Warna
+                            </b>
+                            <small>
+                                12 fitur: bentuk, tekstur GLCM, warna HSV
+                            </small>
+                        </p>
+                    </div>
+                </a>
+            </div>
+        </section>
+    </main>
+    <!-- Footer berisi informasi singkat website. -->
+    <footer>
+        Sistem Klasifikasi Daun Mangrove &copy; 2026 &bull; Algoritma Decision Tree &amp; K-Nearest Neighbors (KNN)
+    </footer>
+    <script src="{{ url_for('static', filename='script.js') }}">
+    </script>
+</body>
+
+</html>
