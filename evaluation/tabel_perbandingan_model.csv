@@ -1,0 +1,3 @@
+Algoritma,Accuracy,Precision,Recall,F1-Score
+KNN,74.68,77.65,74.68,75.37
+Decision Tree,62.03,61.45,62.03,61.2
