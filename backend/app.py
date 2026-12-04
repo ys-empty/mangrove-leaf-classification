@@ -10,7 +10,7 @@ import urllib.request
 
 import cv2
 import numpy as np
-from flask import Flask, jsonify, render_template, request, send_file
+from flask import Flask, Response, jsonify, render_template, request, send_file
 from flask_cors import CORS
 from PIL import Image, ImageOps
 
@@ -318,6 +318,29 @@ def _compute_dynamic_evaluation(pro_res: dict, feat_dict: dict, exg: float, reco
 @app.route("/")
 def index():
     return render_template("index.html")
+
+
+@app.route("/robots.txt")
+def robots_txt():
+    content = (
+        "User-agent: *\n"
+        "Allow: /\n"
+        "Sitemap: https://opann.pythonanywhere.com/sitemap.xml\n"
+    )
+    return Response(content, mimetype="text/plain")
+
+
+@app.route("/sitemap.xml")
+def sitemap_xml():
+    content = """<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://opann.pythonanywhere.com/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>1.0</priority>
+  </url>
+</urlset>"""
+    return Response(content, mimetype="application/xml")
 
 
 @app.route("/api/sample/<int:idx>")
