@@ -4,6 +4,7 @@ import json
 import os
 import sys
 import time
+import urllib.request
 
 import cv2
 import joblib
@@ -25,6 +26,7 @@ from preprocessing import decode_image, encode_png_data_url, segment_grabcut
 
 MODELS_DIR = os.path.join(BASE_DIR, "models")
 PRO_BUNDLE_PATH = os.path.join(MODELS_DIR, "mangrove_pro_bundle.pt")
+MODEL_URL = os.environ.get("MODEL_URL", "").strip()
 VALID_EXT = (".jpg", ".jpeg", ".png", ".bmp", ".webp")
 
 SPECIES_ORDER = [
@@ -35,7 +37,6 @@ SPECIES_ORDER = [
     "Xylocarpus Granatum",
 ]
 
-# Urutan alfabetis sesuai baris & kolom Confusion Matrix pada halaman #evaluasi
 CM_SPECIES_ORDER = [
     "Bruguiera Gymnorrhiza",
     "Lumnitzera Littorea",
@@ -47,7 +48,6 @@ CM_SPECIES_ORDER = [
 CM_SHORT_LABELS = ["Bru", "Lum", "Rhi", "Son", "Xyl"]
 CM_ROW_LABELS = ["Bruguiera", "Lumnitzera", "Rhizophora", "Sonneratia", "Xylocarpus"]
 
-# Matriks dasar 79 data uji citra daun mangrove (Dataset Pulau Dompak)
 BASE_CM_KNN = [
     [13, 1, 1, 0, 1],
     [1, 11, 0, 2, 1],
@@ -79,6 +79,15 @@ STATE = {
 
 
 def load_models():
+    if not os.path.exists(PRO_BUNDLE_PATH) and MODEL_URL:
+        try:
+            os.makedirs(MODELS_DIR, exist_ok=True)
+            print(f"Mengunduh bundel model dari {MODEL_URL}...")
+            urllib.request.urlretrieve(MODEL_URL, PRO_BUNDLE_PATH)
+            print("Bundel model berhasil diunduh.")
+        except Exception as e:
+            print(f"Gagal mengunduh model: {e}")
+
     if not os.path.exists(PRO_BUNDLE_PATH):
         STATE["loaded"] = False
         return False
@@ -151,7 +160,6 @@ def _compute_cm_metrics(cm: np.ndarray):
 
 
 def _replace_one_sample(cm: np.ndarray, row_i: int, col_i: int):
-    """Mengganti 1 sampel pada baris spesies terkait sehingga total data uji tetap 79."""
     if col_i == row_i:
         other_cols = [c for c in range(cm.shape[1]) if c != col_i and cm[row_i, c] > 0]
         if other_cols:
@@ -163,10 +171,6 @@ def _replace_one_sample(cm: np.ndarray, row_i: int, col_i: int):
 
 
 def _compute_dynamic_evaluation(pro_res: dict, feat_dict: dict, exg: float, recognized: bool):
-    """
-    Menghitung metrik evaluasi dinamis berdasarkan foto yang baru dimasukkan
-    dengan mempertahankan jumlah data uji tetap 79 citra.
-    """
     debug = pro_res.get("debug", {})
     top_label = pro_res.get("label") if recognized else debug.get("top_candidate", CM_SPECIES_ORDER[0])
     if top_label not in CM_SPECIES_ORDER:
@@ -175,7 +179,6 @@ def _compute_dynamic_evaluation(pro_res: dict, feat_dict: dict, exg: float, reco
     true_idx = CM_SPECIES_ORDER.index(top_label)
     top3 = debug.get("top3_candidates", [])
 
-    # Probabilitas KNN dari hasil model utama pada foto ini
     knn_conf = float(pro_res.get("confidence", 0.5))
     knn_sim = float(debug.get("knn_sim", knn_conf))
     margin = float(debug.get("margin", 0.15))
@@ -186,7 +189,6 @@ def _compute_dynamic_evaluation(pro_res: dict, feat_dict: dict, exg: float, reco
         if runner_up in CM_SPECIES_ORDER:
             pred_knn_idx = CM_SPECIES_ORDER.index(runner_up)
 
-    # Skor & prediksi cabang Decision Tree berbasis 12 fitur morfologi + ExG
     aspect_ratio = float(feat_dict.get("Aspect Ratio", feat_dict.get("aspect_ratio", 1.5)))
     solidity = float(feat_dict.get("Solidity", feat_dict.get("solidity", 0.90)))
     eccentricity = float(feat_dict.get("Eccentricity", feat_dict.get("eccentricity", 0.70)))
@@ -207,7 +209,6 @@ def _compute_dynamic_evaluation(pro_res: dict, feat_dict: dict, exg: float, reco
         if runner_up in CM_SPECIES_ORDER:
             pred_dt_idx = CM_SPECIES_ORDER.index(runner_up)
 
-    # Perbarui Confusion Matrix dengan mengganti 1 sampel uji sehingga total tetap 79
     cm_knn = np.array(BASE_CM_KNN, dtype=int)
     cm_dt = np.array(BASE_CM_DT, dtype=int)
     _replace_one_sample(cm_knn, true_idx, pred_knn_idx)
@@ -216,7 +217,6 @@ def _compute_dynamic_evaluation(pro_res: dict, feat_dict: dict, exg: float, reco
     cm_acc_knn, cm_prec_knn, cm_rec_knn, cm_f1_knn = _compute_cm_metrics(cm_knn)
     cm_acc_dt, cm_prec_dt, cm_rec_dt, cm_f1_dt = _compute_cm_metrics(cm_dt)
 
-    # Gabungkan metrik matriks (55%) dengan performa spesifik foto yang diunggah (45%)
     knn_prec_img = float(
         np.clip(
             knn_conf * 0.70 + min(1.0, knn_conf / max(knn_conf + (1.0 - margin) * 0.4, 1e-5)) * 0.30,
@@ -242,7 +242,7 @@ def _compute_dynamic_evaluation(pro_res: dict, feat_dict: dict, exg: float, reco
     diff_acc = round(acc_knn - acc_dt, 2)
     winner_name = "KNN" if diff_acc >= 0 else "Decision Tree"
     diff_abs = abs(diff_acc)
-    total_eval_samples = int(np.sum(cm_knn))  # Tetap 79
+    total_eval_samples = int(np.sum(cm_knn))
 
     return {
         "total_samples": total_eval_samples,
@@ -370,11 +370,9 @@ def api_predict():
         mode = request.form.get("mode", "ketat")
         bbox = (x, y, w, h) if None not in (x, y, w, h) else None
 
-        # 1. Jalankan GrabCut & ekstraksi 12 fitur untuk panel detail UI
         seg = segment_grabcut(bgr, bbox=bbox)
         _, feat_dict, exg, exg_label = extract_12_features(seg["segmented"], seg["mask"])
 
-        # 2. Jalankan engine prediksi (prioritaskan ROI jika user mempersempit bounding box)
         pil_full = ImageOps.exif_transpose(Image.open(io.BytesIO(raw_bytes))).convert("RGB")
         strictness = 0.0 if mode == "ketat" else -0.04
 
@@ -426,7 +424,6 @@ def api_predict():
         final_label = pro_res["label"] if recognized else "Tidak Dikenali"
         confidence_pct = round(float(pro_res.get("confidence", 0.0)) * 100.0, 2)
 
-        # 3. Hitung metrik evaluasi dinamis sesuai foto yang diunggah (total tetap 79)
         dynamic_eval = _compute_dynamic_evaluation(pro_res, feat_dict, exg, recognized)
 
         return jsonify({
@@ -460,4 +457,5 @@ def api_predict():
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port, debug=False)
