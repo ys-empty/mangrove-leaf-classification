@@ -182,4 +182,5 @@ cython_debug/
 
 # Large PyTorch model bundles (> 100 MB GitHub limit)
 models/*.pt
-*.pt
+models/*.onnx
+models/*.npz

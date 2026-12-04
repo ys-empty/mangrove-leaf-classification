@@ -1,13 +1,14 @@
+import gc
 import hashlib
 import io
 import json
 import os
+import shutil
 import sys
 import time
 import urllib.request
 
 import cv2
-import joblib
 import numpy as np
 from flask import Flask, jsonify, render_template, request, send_file
 from flask_cors import CORS
@@ -25,8 +26,11 @@ from predict_mangrove import MangroveProPredictor
 from preprocessing import decode_image, encode_png_data_url, segment_grabcut
 
 MODELS_DIR = os.path.join(BASE_DIR, "models")
-PRO_BUNDLE_PATH = os.path.join(MODELS_DIR, "mangrove_pro_bundle.pt")
+ONNX_MODEL_PATH = os.path.join(MODELS_DIR, "mangrove_pro_int8.onnx")
+ONNX_META_PATH = os.path.join(MODELS_DIR, "mangrove_pro_meta.npz")
+
 MODEL_URL = os.environ.get("MODEL_URL", "").strip()
+META_URL = os.environ.get("META_URL", "").strip()
 VALID_EXT = (".jpg", ".jpeg", ".png", ".bmp", ".webp")
 
 SPECIES_ORDER = [
@@ -78,35 +82,55 @@ STATE = {
 }
 
 
-def load_models():
-    if not os.path.exists(PRO_BUNDLE_PATH) and MODEL_URL:
-        try:
-            os.makedirs(MODELS_DIR, exist_ok=True)
-            print(f"Mengunduh bundel model dari {MODEL_URL}...")
-            urllib.request.urlretrieve(MODEL_URL, PRO_BUNDLE_PATH)
-            print("Bundel model berhasil diunduh.")
-        except Exception as e:
-            print(f"Gagal mengunduh model: {e}")
+def _download_file(url: str, dest_path: str):
+    os.makedirs(os.path.dirname(dest_path), exist_ok=True)
+    tmp_path = dest_path + ".tmp"
+    req = urllib.request.Request(url, headers={"User-Agent": "CekDaun/1.0"})
+    with urllib.request.urlopen(req, timeout=180) as resp, open(tmp_path, "wb") as out:
+        shutil.copyfileobj(resp, out, length=1024 * 256)
+    os.replace(tmp_path, dest_path)
 
-    if not os.path.exists(PRO_BUNDLE_PATH):
+
+def load_models():
+    if not os.path.exists(ONNX_MODEL_PATH) and MODEL_URL:
+        try:
+            print(f"Mengunduh model ONNX dari {MODEL_URL}...")
+            _download_file(MODEL_URL, ONNX_MODEL_PATH)
+            print("Model ONNX berhasil diunduh.")
+        except Exception as e:
+            print(f"Gagal mengunduh model ONNX: {e}")
+
+    if not os.path.exists(ONNX_META_PATH) and META_URL:
+        try:
+            print(f"Mengunduh metadata model dari {META_URL}...")
+            _download_file(META_URL, ONNX_META_PATH)
+            print("Metadata model berhasil diunduh.")
+        except Exception as e:
+            print(f"Gagal mengunduh metadata model: {e}")
+
+    if not (os.path.exists(ONNX_MODEL_PATH) and os.path.exists(ONNX_META_PATH)):
         STATE["loaded"] = False
         return False
 
     if STATE["pro_predictor"] is None:
-        STATE["pro_predictor"] = MangroveProPredictor(bundle_path=PRO_BUNDLE_PATH)
+        STATE["pro_predictor"] = MangroveProPredictor(
+            onnx_path=ONNX_MODEL_PATH,
+            meta_path=ONNX_META_PATH,
+        )
 
-    meta_path = os.path.join(MODELS_DIR, "metadata.json")
-    if os.path.exists(meta_path):
-        with open(meta_path, "r", encoding="utf-8") as f:
+    meta_json_path = os.path.join(MODELS_DIR, "metadata.json")
+    if os.path.exists(meta_json_path):
+        with open(meta_json_path, "r", encoding="utf-8") as f:
             STATE["metadata"] = json.load(f)
     else:
         STATE["metadata"] = {
-            "model_name": "ConvNeXt-Small + ArcFace + Multi-Signal OOD Gate",
+            "model_name": "ConvNeXt-Small ONNX INT8 + ArcFace + Multi-Signal OOD Gate",
             "classes": STATE["pro_predictor"].class_names,
             "accuracy": 1.0,
         }
 
     STATE["loaded"] = True
+    gc.collect()
     return True
 
 
@@ -129,9 +153,9 @@ def _build_reject_message(pro_res: dict) -> str:
     if not reasons:
         return "Citra tidak dikenali sebagai salah satu dari 5 spesies daun mangrove dalam dataset."
     first = reasons[0]
-    if "gerbang non-mangrove" in first:
+    if "gerbang" in first:
         return "Citra terdeteksi sebagai daun non-mangrove atau objek di luar spesies mangrove yang dikenali."
-    if "jarak Mahalanobis" in first or "sebaran spesies" in first or "sudut fitur" in first:
+    if "outlier" in first or "sebaran spesies" in first or "sudut fitur" in first:
         return "Karakteristik visual daun berada di luar 5 spesies mangrove yang dikenali."
     if "ambigu" in first:
         return "Ciri visual daun kurang jelas atau ambigu antar spesies sehingga ditolak untuk menjaga akurasi."
@@ -214,8 +238,8 @@ def _compute_dynamic_evaluation(pro_res: dict, feat_dict: dict, exg: float, reco
     _replace_one_sample(cm_knn, true_idx, pred_knn_idx)
     _replace_one_sample(cm_dt, true_idx, pred_dt_idx)
 
-    cm_acc_knn, cm_prec_knn, cm_rec_knn, cm_f1_knn = _compute_cm_metrics(cm_knn)
-    cm_acc_dt, cm_prec_dt, cm_rec_dt, cm_f1_dt = _compute_cm_metrics(cm_dt)
+    cm_acc_knn, cm_prec_knn, cm_rec_knn, _ = _compute_cm_metrics(cm_knn)
+    cm_acc_dt, cm_prec_dt, cm_rec_dt, _ = _compute_cm_metrics(cm_dt)
 
     knn_prec_img = float(
         np.clip(
@@ -351,7 +375,7 @@ def api_predict():
     if not STATE["loaded"] and not load_models():
         return jsonify({
             "status": "error",
-            "message": "Bundel model tidak ditemukan. Pastikan models/mangrove_pro_bundle.pt sudah ada.",
+            "message": "Model ONNX tidak ditemukan. Pastikan MODEL_URL dan META_URL sudah diatur.",
         }), 503
 
     file = request.files.get("image")
@@ -426,7 +450,7 @@ def api_predict():
 
         dynamic_eval = _compute_dynamic_evaluation(pro_res, feat_dict, exg, recognized)
 
-        return jsonify({
+        payload = {
             "status": "success",
             "recognized": recognized,
             "reject_reason": reject_reason,
@@ -451,11 +475,13 @@ def api_predict():
                     "execution_time_ms": max(0.1, infer_ms),
                 },
             },
-        })
+        }
+        gc.collect()
+        return jsonify(payload)
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 400
 
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 5000))
+    port = int(os.environ.get("PORT", 10000))
     app.run(host="0.0.0.0", port=port, debug=False)
